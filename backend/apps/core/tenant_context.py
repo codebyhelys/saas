@@ -27,4 +27,4 @@ def tenant_context(tenant_id: uuid.UUID) -> Iterator[None]:
     try:
         yield
     finally:
-        _current_tenant_id.reset(token)  # volta ao valor anterior, mesmo se der erro
+        _current_tenant_id.reset(token) 
