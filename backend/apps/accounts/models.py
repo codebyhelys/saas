@@ -6,7 +6,7 @@ from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
-    user_in_migrations = True
+    use_in_migrations = True
 
     def create_user(self, email, password=None, **extra):
         if not email:
