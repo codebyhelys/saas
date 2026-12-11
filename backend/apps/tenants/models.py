@@ -2,6 +2,8 @@ import uuid
 
 from django.db import models
 
+from apps.core.models import TenantScopedModel
+
 
 class TenantStatus(models.TextChoices):
     ATIVO = "ativo", "Ativo"
@@ -25,6 +27,25 @@ class Tenant(models.Model):
 
     status = models.CharField(max_length=12, choices=TenantStatus, default=TenantStatus.ATIVO)
     criado_em = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.nome
+
+
+class Unidade(TenantScopedModel):
+    """Filial/ponto de atendimento. Toda empresa nasce com uma."""
+
+    slug = models.SlugField(max_length=60)
+    nome = models.CharField(max_length=120)
+    endereco = models.CharField(max_length=255, blank=True)
+    maps_url = models.URLField(blank=True)
+    whatsapp_e164 = models.CharField(max_length=20, blank=True)
+    ativa = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "slug"], name="unidade_slug_unico_por_tenant"),
+        ]
 
     def __str__(self) -> str:
         return self.nome

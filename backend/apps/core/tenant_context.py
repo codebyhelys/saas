@@ -10,6 +10,10 @@ class TenantNotSet(RuntimeError):
     """Tentou acessar dados de uma empresa sem dizer qual."""
 
 
+class CrossTenantError(RuntimeError):
+    """Tentou gravar um registro de uma empresa estando no contexto de outra."""
+
+
 def get_current_tenant_id() -> uuid.UUID | None:
     return _current_tenant_id.get()
 
