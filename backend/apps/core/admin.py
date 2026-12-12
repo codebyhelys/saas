@@ -14,6 +14,12 @@ class SuporteReadOnlyAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         return self.model.all_tenants.all()
 
+    def get_readonly_fields(self, request, obj=None):
+        # Todos os campos como texto: o Django nem monta o formulário. Sem isso, o campo de um
+        # FK para outro model por tenant (ex.: Servico.area) consulta o manager padrão e
+        # estoura TenantNotSet ao abrir a página.
+        return [f.name for f in self.model._meta.fields]
+
     def has_add_permission(self, request):
         return False
 
