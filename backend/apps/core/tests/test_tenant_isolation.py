@@ -2,17 +2,76 @@
 
 import pytest
 
-from apps.catalog.models import Servico
-from apps.core.tenant_context import TenantNotSet, tenant_context
+from apps.accounts.models import User
+from apps.catalog.models import Area, ProfissionalServico, Servico
+from apps.core.tenant_context import CrossTenantError, TenantNotSet, tenant_context
+from apps.tenants.models import Membership, Profissional, Role
 
 
-def test_sem_tenant_no_contexto_levanta_erro(empresa_a):
+def test_sem_contexto(empresa_a):
+    """Consultar sem tenant no contexto deve dar TenantNotSet."""
     with pytest.raises(TenantNotSet):
         list(Servico.objects.all())
 
 
-def test_manager_so_enxerga_o_tenant_do_contexto(empresa_a, empresa_b):
+def test_manager_filtra(empresa_a, empresa_b):
+    """Cada contexto só enxerga os dados da própria empresa."""
     with tenant_context(empresa_a["tenant"].id):
         assert list(Servico.objects.all()) == [empresa_a["servico"]]
     with tenant_context(empresa_b["tenant"].id):
         assert list(Servico.objects.all()) == [empresa_b["servico"]]
+
+
+def test_save_cruzado(empresa_a, empresa_b):
+    """Editar um registro de B no contexto A deve dar CrossTenantError."""
+    servico_b = Servico.all_tenants.get(pk=empresa_b["servico"].pk)
+    with tenant_context(empresa_a["tenant"].id):
+        servico_b.nome = "Invadido"
+        with pytest.raises(CrossTenantError):
+            servico_b.save()
+
+
+def test_ps_misturado(empresa_a, empresa_b):
+    """Profissional de A com serviço de B deve dar CrossTenantError."""
+    with tenant_context(empresa_a["tenant"].id):
+        with pytest.raises(CrossTenantError):
+            ProfissionalServico.objects.create(
+                profissional=empresa_a["profissional"], servico=empresa_b["servico"]
+            )
+
+
+def test_ps_cruzado(empresa_a, empresa_b):
+    """Profissional e serviço de B, mas contexto A: deve dar CrossTenantError."""
+    with tenant_context(empresa_a["tenant"].id):
+        with pytest.raises(CrossTenantError):
+            ProfissionalServico.objects.create(
+                profissional=empresa_b["profissional"], servico=empresa_b["servico"]
+            )
+
+
+def test_area_cruzada(empresa_a, empresa_b):
+    """Serviço de A apontando para a Área de B deve dar CrossTenantError."""
+    with tenant_context(empresa_a["tenant"].id):
+        with pytest.raises(CrossTenantError):
+            Servico.objects.create(
+                nome="Corte", duracao_min=30, preco_centavos=4000, area=empresa_b["area"]
+            )
+
+
+def test_membership_cruzada(empresa_a, empresa_b):
+    """Profissional de A ligado ao login (Membership) de B deve dar CrossTenantError."""
+    # Membership nova de B, ainda sem profissional (a da fixture já tem uma).
+    user = User.objects.create_user("recepcao-b@example.com", password="x")
+    membership_b = Membership.objects.create(
+        tenant=empresa_b["tenant"], user=user, role=Role.RECEPCAO
+    )
+    with tenant_context(empresa_a["tenant"].id):
+        with pytest.raises(CrossTenantError):
+            Profissional.objects.create(nome="Intrusa", membership=membership_b)
+
+
+def test_bulk_create_cruzado(empresa_a, empresa_b):
+    """bulk_create com tenant de B no contexto A deve dar CrossTenantError."""
+    with tenant_context(empresa_a["tenant"].id):
+        with pytest.raises(CrossTenantError):
+            Area.objects.bulk_create([Area(tenant=empresa_b["tenant"], nome="Intrusa")])

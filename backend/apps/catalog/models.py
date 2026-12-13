@@ -2,7 +2,6 @@ from django.db import models
 from django.db.models import Q
 
 from apps.core.models import TenantScopedModel
-from apps.core.tenant_context import CrossTenantError
 
 
 class Area(TenantScopedModel):
@@ -54,11 +53,6 @@ class ProfissionalServico(TenantScopedModel):
                 name="profissional_servico_duracao_positiva",
             ),
         ]
-
-    def save(self, *args, **kwargs):
-        if self.profissional.tenant_id != self.servico.tenant_id:
-            raise CrossTenantError("Profissional e serviço são de empresas diferentes.")
-        super().save(*args, **kwargs)
 
     @property
     def duracao_efetiva_min(self) -> int:
