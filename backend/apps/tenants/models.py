@@ -64,12 +64,13 @@ class Membership(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="memberships")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships")
-    role = models.CharField(max_length=14, choices=Role, default=Role.OWNER)
+    role = models.CharField(max_length=14, choices=Role)
     ativo = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["tenant", "user"], name="membership_unica_por_tenant"),
+            models.CheckConstraint(condition=Q(role__in=Role.values), name="membership_role_valido"),
         ]
 
     def __str__(self) -> str:
