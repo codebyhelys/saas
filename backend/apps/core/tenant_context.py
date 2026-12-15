@@ -26,7 +26,8 @@ def require_current_tenant_id() -> uuid.UUID:
 
 
 @contextmanager
-def tenant_context(tenant_id: uuid.UUID) -> Iterator[None]:
+def tenant_context(tenant_id: uuid.UUID | str) -> Iterator[None]:
+    tenant_id = uuid.UUID(str(tenant_id))  # aceita texto; lixo vira ValueError aqui
     token = _current_tenant_id.set(tenant_id)
     try:
         yield

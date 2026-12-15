@@ -75,3 +75,18 @@ def test_bulk_create_cruzado(empresa_a, empresa_b):
     with tenant_context(empresa_a["tenant"].id):
         with pytest.raises(CrossTenantError):
             Area.objects.bulk_create([Area(tenant=empresa_b["tenant"], nome="Intrusa")])
+
+
+def test_contexto_texto(empresa_a):
+    """Id em texto (vindo de URL/sessão) deve funcionar igual ao UUID."""
+    with tenant_context(str(empresa_a["tenant"].id)):
+        servico = Servico.objects.get(pk=empresa_a["servico"].pk)
+        servico.nome = "Renomeado"
+        servico.save()
+
+
+def test_contexto_invalido():
+    """Texto que não é UUID deve ser recusado já na entrada."""
+    with pytest.raises(ValueError):
+        with tenant_context("nao-e-uuid"):
+            pass
