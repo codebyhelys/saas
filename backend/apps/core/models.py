@@ -10,15 +10,11 @@ def _tem_tenant(model) -> bool:
     return any(f.name == "tenant" for f in model._meta.concrete_fields)
 
 
-class TenantManager(models.Manager):
-    """Só enxerga o tenant do contexto. Sem tenant no contexto: TenantNotSet."""
-
-    def get_queryset(self):
-        tenant_id = require_current_tenant_id()
-        return super().get_queryset().filter(tenant_id=tenant_id)
+class TenantQuerySet(models.QuerySet):
+    """Fecha as escritas em massa, que não passam pelo save()."""
 
     def bulk_create(self, objs, *args, **kwargs):
-        """bulk_create não chama save(): repetimos aqui a regra do tenant."""
+        """bulk_create não chama save(): repetimos aqui as regras do tenant."""
         tenant_id = require_current_tenant_id()
         objs = list(objs)
         for obj in objs:
@@ -29,7 +25,33 @@ class TenantManager(models.Manager):
                     f"bulk_create de {type(obj).__name__} do tenant {obj.tenant_id} "
                     f"no contexto {tenant_id}."
                 )
+            obj._validar_fks_mesmo_tenant()
         return super().bulk_create(objs, *args, **kwargs)
+
+    def update(self, **kwargs):
+        """update() vai direto ao banco: confere os valores antes."""
+        tenant_id = require_current_tenant_id()
+        for nome, valor in kwargs.items():
+            field = self.model._meta.get_field(nome)
+            if field.name == "tenant":
+                raise CrossTenantError("update() não pode mudar o tenant.")
+            if not field.is_relation or valor is None:
+                continue
+            if not _tem_tenant(field.related_model):
+                continue
+            pk = getattr(valor, "pk", valor)
+            alvo = field.related_model._base_manager.filter(pk=pk, tenant_id=tenant_id)
+            if not alvo.exists():
+                raise CrossTenantError(f"update() de {field.name} aponta para fora do tenant.")
+        return super().update(**kwargs)
+
+
+class TenantManager(models.Manager.from_queryset(TenantQuerySet)):
+    """Só enxerga o tenant do contexto. Sem tenant no contexto: TenantNotSet."""
+
+    def get_queryset(self):
+        tenant_id = require_current_tenant_id()
+        return super().get_queryset().filter(tenant_id=tenant_id)
 
 
 class TenantScopedModel(models.Model):

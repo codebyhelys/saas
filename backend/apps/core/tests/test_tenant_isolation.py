@@ -90,3 +90,35 @@ def test_contexto_invalido():
     with pytest.raises(ValueError):
         with tenant_context("nao-e-uuid"):
             pass
+
+
+def test_bulk_fk_cruzada(empresa_a, empresa_b):
+    """bulk_create com FK para outra empresa deve dar CrossTenantError."""
+    with tenant_context(empresa_a["tenant"].id):
+        with pytest.raises(CrossTenantError):
+            ProfissionalServico.objects.bulk_create(
+                [ProfissionalServico(profissional=empresa_a["profissional"], servico=empresa_b["servico"])]
+            )
+
+
+def test_update_tenant(empresa_a, empresa_b):
+    """update() não pode mudar um registro de empresa."""
+    with tenant_context(empresa_a["tenant"].id):
+        with pytest.raises(CrossTenantError):
+            Servico.objects.update(tenant=empresa_b["tenant"])
+
+
+def test_update_fk_cruzada(empresa_a, empresa_b):
+    """update() não pode apontar para a Área de outra empresa (objeto ou id)."""
+    with tenant_context(empresa_a["tenant"].id):
+        with pytest.raises(CrossTenantError):
+            Servico.objects.update(area=empresa_b["area"])
+        with pytest.raises(CrossTenantError):
+            Servico.objects.update(area_id=empresa_b["area"].pk)
+
+
+def test_update_valido(empresa_a):
+    """update() normal continua funcionando."""
+    with tenant_context(empresa_a["tenant"].id):
+        assert Servico.objects.update(nome="Novo", area=None) == 1
+        assert Servico.objects.update(area=empresa_a["area"]) == 1
